@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<title>Dla Klaudii ❤️</title>
+<style>
+body{
+    margin:0;
+    font-family:Arial,sans-serif;
+    background:linear-gradient(to bottom,#ff9ecb,#ffcce6);
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    overflow:hidden;
+    position:relative;
+}
+
+/* ====== FALA SERCA W TLE ====== */
+.heart-wave{
+    position:absolute;
+    width:350px;
+    height:350px;
+    background:red;
+    transform:rotate(-45deg);
+    top:50%;
+    left:50%;
+    margin:-175px 0 0 -175px;
+    animation:pulse 5s infinite ease-out;
+    opacity:0;
+    z-index:0;
+}
+.heart-wave:before,
+.heart-wave:after{
+    content:"";
+    position:absolute;
+    width:350px;
+    height:350px;
+    background:red;
+    border-radius:50%;
+}
+.heart-wave:before{ top:-175px; left:0; }
+.heart-wave:after{ left:175px; top:0; }
+
+@keyframes pulse{
+    0%{
+        transform:rotate(-45deg) scale(0.6);
+        opacity:0;
+    }
+    20%{
+        opacity:0.2;
+    }
+    80%{
+        opacity:0.15;
+    }
+    100%{
+        transform:rotate(-45deg) scale(3.2);
+        opacity:0;
+    }
+}
+/* ====== SPADAJĄCE SERDUSZKA ====== */
+.falling-heart{
+    position:absolute;
+    top:-30px; /* START NAD EKRANEM */
+    color:#ff1a75;
+    font-size:22px;
+    animation:fall linear forwards;
+    z-index:1;
+}
+@keyframes fall{
+    from{
+        transform:translateY(0);
+        opacity:1;
+    }
+    to{
+        transform:translateY(110vh);
+        opacity:0;
+    }
+}
+
+/* ====== UI ====== */
+#loginScreen,#gameScreen{
+    text-align:center;
+    z-index:2;
+}
+h1{ color:#fff;text-shadow:2px 2px 5px #d6006c; }
+input{
+    padding:10px;font-size:16px;border-radius:8px;border:none;text-align:center;
+}
+button{
+    padding:10px 20px;
+    font-size:16px;
+    border-radius:8px;
+    border:none;
+    background:#ff4d94;
+    color:white;
+    cursor:pointer;
+    margin-top:10px;
+}
+button:hover{ background:#e60073; }
+
+canvas{
+    background:#ffe6f2;
+    border:4px solid #ff4d94;
+    border-radius:12px;
+}
+#restartBtn{ display:none; }
+</style>
+</head>
+<body>
+
+<div class="heart-wave"></div>
+
+<div id="loginScreen">
+    <h1>Dla Klaudii 💖</h1>
+    <p>Podaj nasze hasło miłości</p>
+    <input type="password" id="password" placeholder="DDMMRRRR">
+    <br>
+    <button onclick="checkPassword()">Wejdź</button>
+    <p id="message"></p>
+</div>
+
+<div id="gameScreen" style="display:none;">
+    <h1>Flappy Love Klaudia ❤️</h1>
+    <button id="startBtn" onclick="startGame()">START</button>
+    <br><br>
+    <canvas id="gameCanvas" width="400" height="600"></canvas>
+    <br>
+    <button id="restartBtn" onclick="restartGame()">Restart</button>
+</div>
+
+<script>
+const correctPassword="29082025";
+
+let canvas,ctx;
+let birdY=300,velocity=0;
+let gravity=0.08,lift=-3;
+let pipes=[],score=0,gameOver=false,animationId;
+let pipeTimer=0,pipeInterval=160;
+let started=false;
+
+/* ====== LOGOWANIE ====== */
+function checkPassword(){
+    const input=document.getElementById("password").value;
+    if(input===correctPassword){
+        loginScreen.style.display="none";
+        gameScreen.style.display="block";
+        canvas=document.getElementById("gameCanvas");
+        ctx=canvas.getContext("2d");
+    }else{
+        message.textContent="To nie nasze hasło 😢";
+    }
+}
+
+/* ====== START ====== */
+function startGame(){
+    document.getElementById("startBtn").style.display="none";
+    resetGame();
+    started=true;
+    document.addEventListener("keydown",flap);
+    canvas.addEventListener("click",flap);
+    loop();
+}
+
+function resetGame(){
+    birdY=300;
+    velocity=0;
+    pipes=[];
+    score=0;
+    gameOver=false;
+    pipeTimer=0;
+    document.getElementById("restartBtn").style.display="none";
+}
+
+function flap(){
+    if(!gameOver) velocity=lift;
+}
+
+function loop(){
+    animationId=requestAnimationFrame(loop);
+    update();
+}
+
+function drawHeart(x,y,size,broken=false){
+    ctx.save();
+    ctx.translate(x,y);
+    ctx.scale(size,size);
+    ctx.fillStyle="red";
+    ctx.beginPath();
+    ctx.moveTo(0,0);
+    ctx.bezierCurveTo(-1,-1.5,-2,0,0,2);
+    ctx.bezierCurveTo(2,0,1,-1.5,0,0);
+    ctx.fill();
+
+    if(broken){
+        ctx.strokeStyle="black";
+        ctx.lineWidth=0.2;
+        ctx.beginPath();
+        ctx.moveTo(-0.5,-0.5);
+        ctx.lineTo(0.5,1);
+        ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function update(){
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+
+    if(!started) return;
+
+    velocity+=gravity;
+    if(velocity>4) velocity=4;
+    birdY+=velocity;
+
+    drawHeart(100,birdY,8,gameOver);
+
+    pipeTimer++;
+    if(pipeTimer>pipeInterval){
+        pipeTimer=0;
+        let gap=260;
+        let topHeight=Math.random()*(canvas.height-gap-120)+60;
+        pipes.push({x:canvas.width,top:topHeight,bottom:topHeight+gap,passed:false});
+    }
+
+    pipes.forEach(pipe=>{
+        pipe.x-=2;
+
+        ctx.fillStyle="#ff4d94";
+        ctx.fillRect(pipe.x,0,50,pipe.top);
+        ctx.fillRect(pipe.x,pipe.bottom,50,canvas.height);
+
+        if(100+20>pipe.x && 100-20<pipe.x+50){
+            if(birdY-20<pipe.top || birdY+20>pipe.bottom){
+                gameOver=true;
+            }
+        }
+
+        if(!pipe.passed && pipe.x+50<100){
+            score++;
+            pipe.passed=true;
+        }
+    });
+
+    if(birdY>canvas.height||birdY<0) gameOver=true;
+
+    ctx.fillStyle="#d6006c";
+    ctx.font="24px Arial";
+    ctx.fillText("Wynik: "+score,10,30);
+
+    if(gameOver){
+        ctx.fillStyle="#000";
+        ctx.font="30px Arial";
+        ctx.fillText("Koniec gry 💔",90,300);
+        cancelAnimationFrame(animationId);
+        document.getElementById("restartBtn").style.display="inline-block";
+    }
+}
+
+function restartGame(){
+    resetGame();
+    started=true;
+    loop();
+}
+
+/* ====== SPADAJĄCE SERCA ====== */
+function spawnFallingHeart(){
+    const heart=document.createElement("div");
+    heart.className="falling-heart";
+    heart.innerText="❤️";
+    heart.style.left=Math.random()*100+"vw";
+    heart.style.animationDuration=(4+Math.random()*3)+"s";
+    document.body.appendChild(heart);
+    setTimeout(()=>heart.remove(),7000);
+}
+setInterval(spawnFallingHeart,400);
+</script>
+
+</body>
+</html>
